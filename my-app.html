@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>서울 기후 데이터 대시보드</title>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&family=Bebas+Neue&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --sky:   #0a1628;
+      --panel: #0f2040;
+      --card:  #122448;
+      --blue1: #1a6ef5;
+      --blue2: #3dabf5;
+      --cyan:  #00d4ff;
+      --warm:  #ff6b35;
+      --cool:  #4ecdc4;
+      --gold:  #f7c94b;
+      --text:  #e8f4fd;
+      --muted: #7ca0c7;
+      --border:#1e3a5f;
+      --rain:  #6c9ef8;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Noto Sans KR', sans-serif;
+      background: var(--sky);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ── 배경 패턴 ── */
+    body::before {
+      content: '';
+      position: fixed; inset: 0; z-index: 0;
+      background:
+        radial-gradient(ellipse 80% 50% at 50% -10%, #1a3a6e44, transparent),
+        radial-gradient(ellipse 40% 30% at 80% 80%, #0a4a7a22, transparent);
+      pointer-events: none;
+    }
+
+    /* ── 헤더 ── */
+    header {
+      position: relative; z-index: 10;
+      padding: 48px 60px 32px;
+      border-bottom: 1px solid var(--border);
+      background: linear-gradient(180deg, #071020cc, transparent);
+      display: flex; align-items: flex-end; gap: 40px;
+    }
+
+    .header-label {
+      font-family: 'DM Mono', monospace;
+      font-size: 11px;
+      letter-spacing: 3px;
+      color: var(--cyan);
+      text-transform: uppercase;
+      margin-bottom: 10px;
+    }
+
+    h1 {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: clamp(40px, 5vw, 72px);
+      letter-spacing: 4px;
+      line-height: 1;
+      color: #fff;
+    }
+    h1 span { color: var(--cyan); }
+
+    .header-meta {
+      margin-left: auto;
+      text-align: right;
+    }
+    .header-meta p {
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.8;
+    }
+    .header-meta a {
+      color: var(--cyan);
+      text-decoration: none;
+      font-size: 12px;
+    }
+    .header-meta a:hover { text-decoration: underline; }
+
+    /* ── 메인 레이아웃 ── */
+    main {
+      position: relative; z-index: 5;
+      max-width: 1400px; margin: 0 auto;
+      padding: 48px 40px 80px;
+    }
+
+    /* ── 섹션 제목 ── */
+    .section-header {
+      display: flex; align-items: center; gap: 16px;
+      margin-bottom: 24px;
+    }
+    .section-tag {
+      font-family: 'DM Mono', monospace;
+      font-size: 10px; letter-spacing: 3px;
+      color: var(--cyan); background: #0a2a4a;
+      border: 1px solid var(--cyan);
+      padding: 4px 12px; border-radius: 2px;
+    }
+    .section-title {
+      font-size: 20px; font-weight: 700;
+      color: var(--text);
+    }
+    .section-line {
+      flex: 1; height: 1px;
+      background: linear-gradient(90deg, var(--border), transparent);
+    }
+
+    /* ── 카드 ── */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 28px 32px;
+      position: relative; overflow: hidden;
+    }
+    .card::before {
+      content: '';
+      position: absolute; top: 0; left: 0; right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, var(--blue1), var(--cyan));
+    }
+
+    .card-title {
+      font-size: 13px; font-weight: 500;
+      color: var(--muted);
+      margin-bottom: 20px;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .dot { width: 6px; height: 6px; border-radius: 50%; }
+    .dot-warm { background: var(--warm); }
+    .dot-cool { background: var(--cool); }
+    .dot-rain { background: var(--rain); }
+    .dot-gold { background: var(--gold); }
+
+    /* ── 그리드 ── */
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 24px; }
+    .col-span-2 { grid-column: span 2; }
+    .col-span-3 { grid-column: span 3; }
+
+    section { margin-bottom: 48px; }
+
+    /* ── 테이블 ── */
+    .table-wrap { overflow-x: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    thead tr {
+      background: #0a1e38;
+      border-bottom: 2px solid var(--blue1);
+    }
+    thead th {
+      padding: 12px 14px;
+      text-align: center;
+      font-weight: 600;
+      font-size: 12px;
+      color: var(--cyan);
+      letter-spacing: 0.5px;
+      white-space: nowrap;
+    }
+    tbody tr {
+      border-bottom: 1px solid #182d4a;
+      transition: background .15s;
+    }
+    tbody tr:hover { background: #1a3354; }
+    tbody td {
+      padding: 11px 14px;
+      text-align: center;
+      color: var(--text);
+      white-space: nowrap;
+    }
+    .td-month {
+      font-family: 'DM Mono', monospace;
+      color: var(--cyan); font-weight: 500;
+    }
+    .td-hot  { color: var(--warm); font-weight: 600; }
+    .td-cold { color: var(--cool); font-weight: 600; }
+    .td-rain { color: var(--rain); }
+    .td-humid { color: var(--gold); }
+
+    /* ── 범례 ── */
+    .legend {
+      display: flex; flex-wrap: wrap; gap: 16px;
+      margin-top: 16px; padding-top: 16px;
+      border-top: 1px solid var(--border);
+      font-size: 12px; color: var(--muted);
+    }
+    .legend-item { display: flex; align-items: center; gap: 6px; }
+    .legend-box { width: 12px; height: 12px; border-radius: 2px; }
+
+    /* ── 출처 표기 ── */
+    .source-bar {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
+      margin-top: 40px; padding: 16px 20px;
+      background: #0a1e38;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 12px; color: var(--muted);
+    }
+    .source-bar strong { color: var(--cyan); }
+    .source-bar a {
+      color: var(--blue2); text-decoration: none;
+      border-bottom: 1px dashed var(--blue2);
+      padding-bottom: 1px;
+    }
+    .source-bar a:hover { color: var(--cyan); border-color: var(--cyan); }
+    .source-sep { color: var(--border); }
+
+    /* ── 반응형 ── */
+    @media (max-width: 900px) {
+      header { flex-direction: column; padding: 32px 24px 24px; gap: 16px; }
+      .header-meta { margin-left: 0; text-align: left; }
+      main { padding: 32px 16px 60px; }
+      .grid-2, .grid-3 { grid-template-columns: 1fr; }
+      .col-span-2, .col-span-3 { grid-column: span 1; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ══ 헤더 ══════════════════════════════════════════ -->
+<header>
+  <div>
+    <p class="header-label">Korea Meteorological Administration · Climate Data</p>
+    <h1>서울 기후<br><span>데이터 대시보드</span></h1>
+  </div>
+  <div class="header-meta">
+    <p>관측 지점 &nbsp;|&nbsp; 서울 (지점번호 108)</p>
+    <p>기준 기간 &nbsp;|&nbsp; 기후 평년값 1991–2020년</p>
+    <p>자료 출처 &nbsp;|&nbsp;
+      <a href="https://data.kma.go.kr/climate/average30Years/selectAverage30YearsList.do?pgmNo=113" target="_blank">
+        기상자료개방포털 (data.kma.go.kr)
+      </a>
+    </p>
+  </div>
+</header>
+
+<!-- ══ 메인 ══════════════════════════════════════════ -->
+<main>
+
+  <!-- ① 표 -->
+  <section>
+    <div class="section-header">
+      <span class="section-tag">TABLE · 01</span>
+      <span class="section-title">월별 기후 요약표</span>
+      <div class="section-line"></div>
+    </div>
+
+    <div class="card col-span-3">
+      <div class="card-title">
+        <span class="dot dot-warm"></span>
+        서울 월별 기후 평년값 (1991~2020) — 종관기상관측(ASOS) 지점 108
+      </div>
+      <div class="table-wrap">
+        <table id="climateTable">
+          <thead>
+            <tr>
+              <th>월</th>
+              <th>평균기온 (℃)</th>
+              <th>최고기온 (℃)</th>
+              <th>최저기온 (℃)</th>
+              <th>강수량 (mm)</th>
+              <th>강수일수 (일)</th>
+              <th>평균습도 (%)</th>
+              <th>평균풍속 (m/s)</th>
+              <th>일조시간 (hr)</th>
+            </tr>
+          </thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+      </div>
+      <div class="legend">
+        <div class="legend-item"><div class="legend-box" style="background:var(--warm)"></div>고온</div>
+        <div class="legend-item"><div class="legend-box" style="background:var(--cool)"></div>저온</div>
+        <div class="legend-item"><div class="legend-box" style="background:var(--rain)"></div>강수 강조</div>
+        <div class="legend-item"><div class="legend-box" style="background:var(--gold)"></div>습도 강조</div>
+      </div>
+      <p style="font-size:11px;color:var(--muted);margin-top:14px;">
+        출처:
+        <a href="https://data.kma.go.kr/climate/average30Years/selectAverage30YearsList.do?pgmNo=113" target="_blank" style="color:var(--blue2);">
+          기상자료개방포털 &gt; 기후통계분석 &gt; 평년값 &gt; 우리나라 기후 평년값
+        </a>
+        &nbsp;/&nbsp;
+        <a href="https://data.kma.go.kr/stcs/grnd/grndTaList.do" target="_blank" style="color:var(--blue2);">
+          기온분석
+        </a>
+        &nbsp;/&nbsp;
+        <a href="https://data.kma.go.kr/stcs/grnd/grndRnList.do" target="_blank" style="color:var(--blue2);">
+          강수량분석
+        </a>
+      </p>
+    </div>
+  </section>
+
+  <!-- ② 막대 그래프 -->
+  <section>
+    <div class="section-header">
+      <span class="section-tag">BAR CHART · 02</span>
+      <span class="section-title">월별 강수량 분포</span>
+      <div class="section-line"></div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title">
+          <span class="dot dot-rain"></span>
+          월별 강수량 (mm) — 평년값 1991~2020
+        </div>
+        <canvas id="rainBar" height="260"></canvas>
+        <p style="font-size:11px;color:var(--muted);margin-top:14px;">
+          출처:
+          <a href="https://data.kma.go.kr/stcs/grnd/grndRnList.do" target="_blank" style="color:var(--blue2);">
+            기상자료개방포털 &gt; 기후통계분석 &gt; 강수량분석
+          </a>
+        </p>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span class="dot dot-gold"></span>
+          월별 강수일수 (일) — 평년값 1991~2020
+        </div>
+        <canvas id="rainDayBar" height="260"></canvas>
+        <p style="font-size:11px;color:var(--muted);margin-top:14px;">
+          출처:
+          <a href="https://data.kma.go.kr/stcs/grnd/grndRnDayList.do" target="_blank" style="color:var(--blue2);">
+            기상자료개방포털 &gt; 기후통계분석 &gt; 기상현상일수 &gt; 강수일수
+          </a>
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ③ 꺾은선 그래프 -->
+  <section>
+    <div class="section-header">
+      <span class="section-tag">LINE CHART · 03</span>
+      <span class="section-title">월별 기온 추이</span>
+      <div class="section-line"></div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card" style="grid-column: span 2;">
+        <div class="card-title">
+          <span class="dot dot-warm"></span>
+          월별 평균·최고·최저 기온 (℃) — 평년값 1991~2020
+        </div>
+        <canvas id="tempLine" height="180"></canvas>
+        <div class="legend">
+          <div class="legend-item"><div class="legend-box" style="background:var(--warm)"></div>평균최고기온</div>
+          <div class="legend-item"><div class="legend-box" style="background:var(--gold)"></div>평균기온</div>
+          <div class="legend-item"><div class="legend-box" style="background:var(--cool)"></div>평균최저기온</div>
+        </div>
+        <p style="font-size:11px;color:var(--muted);margin-top:14px;">
+          출처:
+          <a href="https://data.kma.go.kr/stcs/grnd/grndTaList.do" target="_blank" style="color:var(--blue2);">
+            기상자료개방포털 &gt; 기후통계분석 &gt; 기온분석
+          </a>
+        </p>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span class="dot dot-cool"></span>
+          월별 평균 상대습도 (%) — 평년값 1991~2020
+        </div>
+        <canvas id="humidLine" height="220"></canvas>
+        <p style="font-size:11px;color:var(--muted);margin-top:14px;">
+          출처:
+          <a href="https://data.kma.go.kr/climate/average30Years/selectAverage30YearsList.do?pgmNo=113" target="_blank" style="color:var(--blue2);">
+            기상자료개방포털 &gt; 평년값
+          </a>
+        </p>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span class="dot dot-gold"></span>
+          월별 평균 일조시간 (hr) — 평년값 1991~2020
+        </div>
+        <canvas id="sunLine" height="220"></canvas>
+        <p style="font-size:11px;color:var(--muted);margin-top:14px;">
+          출처:
+          <a href="https://data.kma.go.kr/climate/average30Years/selectAverage30YearsList.do?pgmNo=113" target="_blank" style="color:var(--blue2);">
+            기상자료개방포털 &gt; 평년값
+          </a>
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 출처 통합 바 -->
+  <div class="source-bar">
+    <strong>📡 데이터 출처</strong>
+    <span class="source-sep">|</span>
+    <a href="https://data.kma.go.kr" target="_blank">기상자료개방포털 (data.kma.go.kr)</a>
+    <span class="source-sep">·</span>
+    <a href="https://data.kma.go.kr/climate/average30Years/selectAverage30YearsList.do?pgmNo=113" target="_blank">기후 평년값 (1991~2020)</a>
+    <span class="source-sep">·</span>
+    <a href="https://data.kma.go.kr/stcs/grnd/grndTaList.do" target="_blank">기온분석</a>
+    <span class="source-sep">·</span>
+    <a href="https://data.kma.go.kr/stcs/grnd/grndRnList.do" target="_blank">강수량분석</a>
+    <span class="source-sep">·</span>
+    <a href="https://data.kma.go.kr/stcs/grnd/grndRnDayList.do" target="_blank">강수일수</a>
+    <span class="source-sep">·</span>
+    <span>관측소: 서울 (ASOS 지점 108)</span>
+  </div>
+
+</main>
+
+<!-- ══ 스크립트 ══════════════════════════════════════ -->
+<script>
+// ── 데이터: 서울 기후 평년값 (1991~2020, ASOS 지점 108)
+// 출처: 기상자료개방포털 data.kma.go.kr
+const months = ['1월','2월','3월','4월','5월','6월','7월','8월','9월','10월','11월','12월'];
+
+const data = {
+  avgTemp:  [-2.0, 0.4, 5.7, 12.5, 17.8, 22.2, 25.9, 26.3, 21.5, 14.8, 7.2, 0.9],
+  maxTemp:  [2.8,  5.7, 11.3,18.4, 23.5, 27.7, 31.0, 31.8, 26.7, 20.1, 12.3, 5.3],
+  minTemp:  [-6.4,-4.5, 0.6, 7.0, 12.6, 17.5, 21.5, 21.7, 16.6, 9.7,  2.3, -3.5],
+  rain:     [21.7, 34.8, 45.7, 77.2, 94.9, 138.8, 327.9, 274.0, 138.9, 49.3, 53.0, 21.5],
+  rainDays: [5.5, 5.8, 7.6, 8.6, 9.0, 9.7, 15.0, 13.3, 9.0, 6.3, 8.2, 6.8],
+  humidity: [57.3, 58.5, 60.4, 59.6, 65.1, 72.8, 80.6, 79.0, 74.0, 68.0, 65.2, 60.7],
+  wind:     [2.5, 2.7, 3.0, 2.8, 2.4, 2.3, 2.3, 2.2, 2.1, 2.0, 2.3, 2.4],
+  sun:      [164.9,162.9,184.0,204.0,219.7,174.6,125.7,149.5,170.7,189.2,145.7,152.3]
+};
+
+// ── 테이블 생성
+const tbody = document.getElementById('tableBody');
+months.forEach((m, i) => {
+  const isHotMax = data.maxTemp[i] === Math.max(...data.maxTemp);
+  const isColdMin = data.minTemp[i] === Math.min(...data.minTemp);
+  const isMaxRain = data.rain[i] === Math.max(...data.rain);
+  const isMaxHumid = data.humidity[i] === Math.max(...data.humidity);
+
+  tbody.innerHTML += `<tr>
+    <td class="td-month">${m}</td>
+    <td class="${data.avgTemp[i] === Math.max(...data.avgTemp) ? 'td-hot' : data.avgTemp[i] === Math.min(...data.avgTemp) ? 'td-cold' : ''}">${data.avgTemp[i].toFixed(1)}</td>
+    <td class="${isHotMax ? 'td-hot' : ''}">${data.maxTemp[i].toFixed(1)}</td>
+    <td class="${isColdMin ? 'td-cold' : ''}">${data.minTemp[i].toFixed(1)}</td>
+    <td class="${isMaxRain ? 'td-rain' : ''}">${data.rain[i].toFixed(1)}</td>
+    <td>${data.rainDays[i].toFixed(1)}</td>
+    <td class="${isMaxHumid ? 'td-humid' : ''}">${data.humidity[i].toFixed(1)}</td>
+    <td>${data.wind[i].toFixed(1)}</td>
+    <td>${data.sun[i].toFixed(1)}</td>
+  </tr>`;
+});
+
+// ── Chart.js 공통 옵션
+Chart.defaults.color = '#7ca0c7';
+Chart.defaults.font.family = "'Noto Sans KR', sans-serif";
+Chart.defaults.font.size = 11;
+
+const gridColor = '#1e3a5f';
+
+function baseOpts(yLabel) {
+  return {
+    responsive: true,
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        backgroundColor: '#0a1e38',
+        borderColor: '#1a6ef5',
+        borderWidth: 1,
+        titleColor: '#00d4ff',
+        bodyColor: '#e8f4fd',
+        padding: 10,
+      }
+    },
+    scales: {
+      x: { grid: { color: gridColor }, ticks: { color: '#7ca0c7' } },
+      y: {
+        grid: { color: gridColor },
+        ticks: { color: '#7ca0c7' },
+        title: { display: !!yLabel, text: yLabel, color: '#7ca0c7', font: { size: 11 } }
+      }
+    }
+  };
+}
+
+// ── ② 막대: 강수량
+new Chart(document.getElementById('rainBar'), {
+  type: 'bar',
+  data: {
+    labels: months,
+    datasets: [{
+      label: '강수량 (mm)',
+      data: data.rain,
+      backgroundColor: data.rain.map(v =>
+        v === Math.max(...data.rain) ? '#1a6ef5' :
+        v > 150 ? '#3dabf5bb' : '#6c9ef888'
+      ),
+      borderRadius: 4,
+      borderSkipped: false,
+    }]
+  },
+  options: {
+    ...baseOpts('mm'),
+    plugins: {
+      ...baseOpts().plugins,
+      legend: { display: false },
+    }
+  }
+});
+
+// ── ② 막대: 강수일수
+new Chart(document.getElementById('rainDayBar'), {
+  type: 'bar',
+  data: {
+    labels: months,
+    datasets: [{
+      label: '강수일수 (일)',
+      data: data.rainDays,
+      backgroundColor: data.rainDays.map(v =>
+        v === Math.max(...data.rainDays) ? '#f7c94b' : '#f7c94b66'
+      ),
+      borderRadius: 4,
+      borderSkipped: false,
+    }]
+  },
+  options: {
+    ...baseOpts('일'),
+    plugins: {
+      ...baseOpts().plugins,
+      legend: { display: false },
+    }
+  }
+});
+
+// ── ③ 꺾은선: 기온 3선
+new Chart(document.getElementById('tempLine'), {
+  type: 'line',
+  data: {
+    labels: months,
+    datasets: [
+      {
+        label: '평균최고기온',
+        data: data.maxTemp,
+        borderColor: '#ff6b35',
+        backgroundColor: '#ff6b3522',
+        fill: false,
+        tension: 0.4,
+        pointBackgroundColor: '#ff6b35',
+        pointRadius: 4,
+        pointHoverRadius: 6,
+        borderWidth: 2,
+      },
+      {
+        label: '평균기온',
+        data: data.avgTemp,
+        borderColor: '#f7c94b',
+        backgroundColor: '#f7c94b11',
+        fill: true,
+        tension: 0.4,
+        pointBackgroundColor: '#f7c94b',
+        pointRadius: 4,
+        pointHoverRadius: 6,
+        borderWidth: 2,
+        borderDash: [],
+      },
+      {
+        label: '평균최저기온',
+        data: data.minTemp,
+        borderColor: '#4ecdc4',
+        backgroundColor: '#4ecdc422',
+        fill: false,
+        tension: 0.4,
+        pointBackgroundColor: '#4ecdc4',
+        pointRadius: 4,
+        pointHoverRadius: 6,
+        borderWidth: 2,
+      }
+    ]
+  },
+  options: {
+    responsive: true,
+    plugins: {
+      legend: {
+        display: true,
+        labels: { color: '#e8f4fd', usePointStyle: true, pointStyleWidth: 10, font: { size: 12 } }
+      },
+      tooltip: {
+        backgroundColor: '#0a1e38', borderColor: '#1a6ef5', borderWidth: 1,
+        titleColor: '#00d4ff', bodyColor: '#e8f4fd', padding: 10,
+      }
+    },
+    scales: {
+      x: { grid: { color: gridColor }, ticks: { color: '#7ca0c7' } },
+      y: {
+        grid: { color: gridColor },
+        ticks: { color: '#7ca0c7', callback: v => v + '℃' },
+        title: { display: true, text: '℃', color: '#7ca0c7' }
+      }
+    }
+  }
+});
+
+// ── ③ 꺾은선: 습도
+new Chart(document.getElementById('humidLine'), {
+  type: 'line',
+  data: {
+    labels: months,
+    datasets: [{
+      label: '평균 상대습도 (%)',
+      data: data.humidity,
+      borderColor: '#4ecdc4',
+      backgroundColor: 'rgba(78,205,196,0.12)',
+      fill: true,
+      tension: 0.4,
+      pointBackgroundColor: '#4ecdc4',
+      pointRadius: 4,
+      pointHoverRadius: 6,
+      borderWidth: 2,
+    }]
+  },
+  options: {
+    responsive: true,
+    plugins: {
+      legend: { display: false },
+      tooltip: { backgroundColor: '#0a1e38', borderColor: '#1a6ef5', borderWidth: 1, titleColor: '#00d4ff', bodyColor: '#e8f4fd', padding: 10 }
+    },
+    scales: {
+      x: { grid: { color: gridColor }, ticks: { color: '#7ca0c7' } },
+      y: {
+        min: 50, max: 90,
+        grid: { color: gridColor },
+        ticks: { color: '#7ca0c7', callback: v => v + '%' },
+      }
+    }
+  }
+});
+
+// ── ③ 꺾은선: 일조시간
+new Chart(document.getElementById('sunLine'), {
+  type: 'line',
+  data: {
+    labels: months,
+    datasets: [{
+      label: '일조시간 (hr)',
+      data: data.sun,
+      borderColor: '#f7c94b',
+      backgroundColor: 'rgba(247,201,75,0.10)',
+      fill: true,
+      tension: 0.4,
+      pointBackgroundColor: '#f7c94b',
+      pointRadius: 4,
+      pointHoverRadius: 6,
+      borderWidth: 2,
+    }]
+  },
+  options: {
+    responsive: true,
+    plugins: {
+      legend: { display: false },
+      tooltip: { backgroundColor: '#0a1e38', borderColor: '#1a6ef5', borderWidth: 1, titleColor: '#00d4ff', bodyColor: '#e8f4fd', padding: 10 }
+    },
+    scales: {
+      x: { grid: { color: gridColor }, ticks: { color: '#7ca0c7' } },
+      y: {
+        grid: { color: gridColor },
+        ticks: { color: '#7ca0c7', callback: v => v + 'h' },
+      }
+    }
+  }
+});
+</script>
+</body>
+</html>
